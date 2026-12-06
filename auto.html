@@ -3,40 +3,62 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Muse中継テスト</title>
+<title>hatch relay debug</title>
 <style>
-  body { font-family: sans-serif; margin: 2em 1.2em; line-height: 1.7; color: #222; background: #fff; }
-  a.btn { display: inline-block; padding: 0.8em 1.4em; background: #333; color: #fff; border-radius: 8px; text-decoration: none; }
-  code { word-break: break-all; }
+  body { font-family: sans-serif; margin: 1.2em; line-height: 1.6; color: #222; background: #fff; }
+  a.btn { display: block; margin: 8px 0; padding: 12px; background: #333; color: #fff; text-decoration: none; border-radius: 8px; word-break: break-all; }
+  pre { background: #f2f2f2; padding: 8px; white-space: pre-wrap; word-break: break-all; font-size: 12px; }
 </style>
 </head>
 <body>
-<h1>Muse中継テスト</h1>
-<p id="status">読み込み中…</p>
-<p><a class="btn" id="manual" href="#">手動で開く</a></p>
-<p><code id="target"></code></p>
+<h3>hatch relay debug</h3>
+<pre id="info"></pre>
+<div id="links"></div>
 <script>
 (function () {
+  var PKG = "com.facebook.aura";
   var params = new URLSearchParams(location.search);
-  var t = params.get('t') || '';
-  var s = params.get('s') || '';
-  var uuidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  var rawT = params.get("t");
+  var rawS = params.get("s");
+  var id = (rawT || "").trim().toLowerCase();
+  var slug = (rawS || "").trim().toLowerCase();
+  var uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   var slugRe = /^[a-z0-9][a-z0-9-]*$/;
-  var dest = null;
-  if (t && uuidRe.test(t)) dest = 'hatch://thread/' + t;
-  else if (s && slugRe.test(s)) dest = 'hatch://s/' + s;
-  var status = document.getElementById('status');
-  var manual = document.getElementById('manual');
-  var target = document.getElementById('target');
-  if (!dest) {
-    status.textContent = 'パラメータが不正なため、ジャンプを止めました。';
-    manual.style.display = 'none';
+  var validT = uuidRe.test(id);
+  var validS = slugRe.test(slug);
+  var info = document.getElementById("info");
+  info.textContent =
+    "href: " + location.href + "\n" +
+    "raw t: " + JSON.stringify(rawT) + "\n" +
+    "valid t: " + validT + "\n" +
+    "raw s: " + JSON.stringify(rawS) + "\n" +
+    "valid s: " + validS + "\n" +
+    "UA: " + navigator.userAgent;
+  var candidates = [];
+  if (validT) {
+    candidates.push(["A: hatch path", "hatch://thread/" + id]);
+    candidates.push(["B: hatch query", "hatch://thread?id=" + id]);
+    candidates.push(["C: intent path", "intent://thread/" + id + "#Intent;scheme=hatch;package=" + PKG + ";end"]);
+    candidates.push(["D: intent query", "intent://thread?id=" + id + "#Intent;scheme=hatch;package=" + PKG + ";end"]);
+  }
+  if (validS) {
+    candidates.push(["E: hatch space", "hatch://s/" + slug]);
+    candidates.push(["F: intent space", "intent://s/" + slug + "#Intent;scheme=hatch;package=" + PKG + ";end"]);
+  }
+  var box = document.getElementById("links");
+  if (!candidates.length) {
+    var p = document.createElement("p");
+    p.textContent = "パラメータが不正なため、ジャンプを止めました。上の raw 表示を確認してください。";
+    box.appendChild(p);
     return;
   }
-  target.textContent = dest;
-  manual.href = dest;
-  status.textContent = '0.6秒後に自動でジャンプします…';
-  setTimeout(function () { location.href = dest; }, 600);
+  candidates.forEach(function (c) {
+    var a = document.createElement("a");
+    a.className = "btn";
+    a.href = c[1];
+    a.textContent = c[0] + " → " + c[1];
+    box.appendChild(a);
+  });
 })();
 </script>
 </body>
